@@ -1,0 +1,288 @@
+// ============================================
+// JARVIS DATABASE SCHEMA
+// This file defines every table in our database.
+// Prisma reads this file and creates the actual
+// tables in your Neon database.
+// ============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+
+}
+
+// ============================================
+// SCHOOL
+// Every piece of data in Jarvis belongs to a
+// school. This is what makes it multi-tenant —
+// many schools, one platform, data separated.
+// ============================================
+model School {
+  id                  String   @id @default(cuid())
+  name                String
+  email               String   @unique
+  phone               String?
+  address             String?
+  logoUrl             String?
+  subscriptionStatus  String   @default("trial") // trial, active, suspended
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations — a school has many of these
+  users       User[]
+  students    Student[]
+  teachers    Teacher[]
+  classes     Class[]
+  subjects    Subject[]
+  terms       Term[]
+  announcements Announcement[]
+}
+
+// ============================================
+// USER
+// One table for ALL user types. The role field
+// determines what they can see and do.
+// Passwords are NEVER stored as plain text —
+// bcryptjs hashes them before saving.
+// ============================================
+model User {
+  id        String   @id @default(cuid())
+  schoolId  String?  // null = Super Admin (platform owner)
+  email     String   @unique
+  password  String   // stored as bcrypt hash, never plain text
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  school    School?  @relation(fields: [schoolId], references: [id])
+  student   Student?
+  teacher   Teacher?
+  parent    Parent?
+}
+
+// The roles available in Jarvis
+enum Role {
+  SUPER_ADMIN  // Platform owner — sees all schools
+  ADMIN        // School admin — manages one school
+  TEACHER      // Enters scores, takes attendance
+  PARENT       // Views child results and fees
+  STUDENT      // Views own results
+}
+
+// ============================================
+// STUDENT
+// Linked to a User (for login) and a School.
+// ============================================
+model Student {
+  id          String   @id @default(cuid())
+  schoolId    String
+  userId      String   @unique
+  classId     String?
+  admissionNo String   // auto-generated unique number
+  firstName   String
+  lastName    String
+  gender      String
+  dateOfBirth DateTime?
+  photoUrl    String?
+  status      String   @default("active") // active, graduated, withdrawn
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  school      School        @relation(fields: [schoolId], references: [id])
+  user        User          @relation(fields: [userId], references: [id])
+  class       Class?        @relation(fields: [classId], references: [id])
+  results     Result[]
+  attendance  Attendance[]
+  payments    Payment[]
+  parents     ParentStudent[]
+}
+
+// ============================================
+// TEACHER
+// Linked to a User. Can be assigned to multiple
+// classes and subjects.
+// ============================================
+model Teacher {
+  id        String   @id @default(cuid())
+  schoolId  String
+  userId    String   @unique
+  firstName String
+  lastName  String
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  school    School    @relation(fields: [schoolId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  subjects  Subject[]
+}
+
+// ============================================
+// PARENT
+// A parent can have multiple children (students)
+// through the ParentStudent join table.
+// ============================================
+model Parent {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  firstName String
+  lastName  String
+  phone     String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  user      User            @relation(fields: [userId], references: [id])
+  children  ParentStudent[]
+}
+
+// Join table — links parents to their children
+model ParentStudent {
+  parentId  String
+  studentId String
+
+  parent    Parent  @relation(fields: [parentId], references: [id])
+  student   Student @relation(fields: [studentId], references: [id])
+
+  @@id([parentId, studentId]) // composite primary key
+}
+
+// ============================================
+// CLASS
+// e.g. JHS 1, SHS 2A, Basic 5
+// ============================================
+model Class {
+  id        String   @id @default(cuid())
+  schoolId  String
+  name      String   // e.g. "JHS 1A"
+  createdAt DateTime @default(now())
+
+  // Relations
+  school    School    @relation(fields: [schoolId], references: [id])
+  students  Student[]
+  subjects  Subject[]
+}
+
+// ============================================
+// TERM
+// Academic periods e.g. Term 1, 2025/2026
+// ============================================
+model Term {
+  id          String   @id @default(cuid())
+  schoolId    String
+  name        String   // e.g. "Term 1"
+  academicYear String  // e.g. "2025/2026"
+  isCurrent   Boolean  @default(false)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  school      School   @relation(fields: [schoolId], references: [id])
+  results     Result[]
+}
+
+// ============================================
+// SUBJECT
+// e.g. Mathematics, English, Science
+// Each subject belongs to a class and has one teacher
+// ============================================
+model Subject {
+  id        String   @id @default(cuid())
+  schoolId  String
+  classId   String
+  teacherId String?
+  name      String   // e.g. "Mathematics"
+  createdAt DateTime @default(now())
+
+  // Relations
+  school    School   @relation(fields: [schoolId], references: [id])
+  class     Class    @relation(fields: [classId], references: [id])
+  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+  results   Result[]
+}
+
+// ============================================
+// RESULT
+// The core of Jarvis. Stores scores per student
+// per subject per term. Totals and grades are
+// calculated automatically.
+// ============================================
+model Result {
+  id         String   @id @default(cuid())
+  studentId  String
+  subjectId  String
+  termId     String
+  classTest  Float    @default(0) // out of 20
+  assignment Float    @default(0) // out of 10
+  midterm    Float    @default(0) // out of 20
+  exam       Float    @default(0) // out of 50
+  total      Float    @default(0) // auto-calculated
+  grade      String?              // A, B, C, D, F
+  position   Int?                 // class position
+  remark     String?              // Excellent, Good, etc.
+  status     String   @default("draft") // draft, submitted, approved
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  student    Student  @relation(fields: [studentId], references: [id])
+  subject    Subject  @relation(fields: [subjectId], references: [id])
+  term       Term     @relation(fields: [termId], references: [id])
+
+  @@unique([studentId, subjectId, termId]) // one result per student per subject per term
+}
+
+// ============================================
+// ATTENDANCE
+// Daily record of who was present or absent
+// ============================================
+model Attendance {
+  id        String   @id @default(cuid())
+  studentId String
+  date      DateTime
+  status    String   // present, absent, late
+  createdAt DateTime @default(now())
+
+  // Relations
+  student   Student  @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, date]) // one record per student per day
+}
+
+// ============================================
+// PAYMENT (Fees)
+// Tracks fee payments per student
+// ============================================
+model Payment {
+  id           String   @id @default(cuid())
+  studentId    String
+  amount       Float
+  description  String?  // e.g. "Term 1 Fees"
+  balanceAfter Float    @default(0)
+  paidAt       DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  // Relations
+  student      Student  @relation(fields: [studentId], references: [id])
+}
+
+// ============================================
+// ANNOUNCEMENT
+// Posted by admin, visible to all in the school
+// ============================================
+model Announcement {
+  id        String   @id @default(cuid())
+  schoolId  String
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+
+  // Relations
+  school    School   @relation(fields: [schoolId], references: [id])
+}
