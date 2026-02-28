@@ -1,21 +1,21 @@
-// ============================================
-// lib/prisma.ts
-// This file creates ONE shared database connection
-// for the entire app. We reuse the same connection
-// instead of creating a new one on every request —
-// this is important for performance and stability.
-// ============================================
-
 import { PrismaClient } from "@prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
 
-// This trick prevents creating too many connections
-// during development when Next.js hot-reloads the server.
+// Required for Neon serverless driver to work in Node.js
+neonConfig.webSocketConstructor = ws;
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+const adapter = new PrismaNeon({
+  connectionString: process.env.DATABASE_URL!,
+});
+
 export const prisma =
-  globalForPrisma.prisma ?? new PrismaClient();
+  globalForPrisma.prisma ?? new PrismaClient({ adapter });
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
