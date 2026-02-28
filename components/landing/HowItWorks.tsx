@@ -48,7 +48,7 @@ export default function HowItWorks() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 relative">
 
           {/* Connecting line — visible on large screens */}
-          <div className="hidden lg:block absolute top-8 left-16 right-16 h-px bg-gradient-to-r from-gray-200 via-red-200 to-gray-200" />
+          <div className="hidden lg:block absolute top-8 left-16 right-16 h-px bg-linear-to-r from-gray-200 via-red-200 to-gray-200" />
 
           {steps.map((step) => (
             <div key={step.number} className="flex flex-col items-center text-center">

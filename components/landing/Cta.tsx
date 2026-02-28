@@ -18,7 +18,7 @@ export default function CTA() {
         </h2>
         <p className="text-red-200 text-base mb-10 leading-relaxed">
           Join schools across Ghana who have already made the switch to Jarvis.
-          Start your free 30-day trial today — no credit card required.
+          Start your free 30-day trial today, no credit card required.
         </p>
         <div className="flex justify-center gap-4 flex-wrap">
           <a

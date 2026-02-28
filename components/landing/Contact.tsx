@@ -39,7 +39,7 @@ export default function Contact() {
             <div className="flex flex-col gap-6">
               {[
                 { icon: "📧", label: "Email", value: "hello@jarvisschool.com" },
-                { icon: "📞", label: "Phone / WhatsApp", value: "+233 XX XXX XXXX" },
+                { icon: "📞", label: "Phone / WhatsApp", value: "+233 55 080 8365" },
                 { icon: "📍", label: "Location", value: "Accra, Ghana" },
               ].map((item) => (
                 <div key={item.label} className="flex items-center gap-4">
